@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 
 const Catalog = require("../provider-catalog.js");
 
@@ -16,6 +17,24 @@ function readCatalogs() {
     pricing: readJson("pricing.json")
   };
 }
+
+test("file pages load the bundled public catalog without fetching local JSON", async () => {
+  const context = { location: { protocol: "file:" }, ImageLabCatalogData: readCatalogs() };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "provider-catalog.js"), "utf8"), context);
+  let calls = 0;
+  const index = await context.ProviderCatalog.loadCatalogs(async () => {
+    calls += 1;
+    throw new TypeError("Failed to fetch");
+  });
+  assert.equal(calls, 0);
+  assert.equal(index.modelsById.size, 16);
+  assert.equal(index.providersById.size, 2);
+});
+
+test("the file-page catalog bundle stays identical to the three public JSON catalogs", () => {
+  const bundle = require("../catalog-data.js");
+  assert.deepEqual(bundle, readCatalogs());
+});
 
 test("the catalogs contain the configured 12API and Ark image models", () => {
   const raw = readCatalogs();
@@ -37,7 +56,8 @@ test("the catalogs contain the configured 12API and Ark image models", () => {
       "gemini-3.1-flash-image-preview",
       "doubao-seedream-4-5-251128",
       "doubao-seedream-5-0-260128",
-      "doubao-seedream-5-0-pro-260628"
+      "doubao-seedream-5-0-pro-260628",
+      "doubao-seedream-5-5-261028"
     ]
   );
 });
@@ -51,6 +71,32 @@ test("every model has at least one platform mapping and a default price group", 
     );
     assert.equal(hasDefaultPrice, true, `${model.id} default price`);
   }
+});
+
+test("Seedream 5.5 exposes supported resolution, transparency and edit limits", () => {
+  const catalog = Catalog.createCatalogIndex(readCatalogs());
+  const config = Catalog.createModelConfigMap(catalog)["doubao-seedream-5-5-261028"];
+  assert.ok(config);
+  assert.deepEqual(config.sizes, ["2K", "1K", "1.5K"]);
+  assert.deepEqual(config.counts, ["1"]);
+  assert.deepEqual(config.formats, ["png", "jpeg"]);
+  assert.deepEqual(config.backgrounds, ["auto", "opaque", "transparent"]);
+  assert.equal(config.supportsEdit, true);
+  assert.equal(config.editMaxImages, 10);
+  assert.equal(config.editMaxSizeMb, 30);
+  const mapping = catalog.mappingsByModelId.get("doubao-seedream-5-5-261028")[0];
+  assert.equal(mapping.providerId, "volcengine-ark");
+  assert.equal(mapping.supportsOutputFormat, true);
+  assert.equal(mapping.supportsBackground, true);
+  assert.equal(mapping.supportsSequentialImageGeneration, false);
+});
+
+test("Ark mappings declare which Seedream models support sequential generation", () => {
+  const provider = readCatalogs().providers.providers.find((item) => item.id === "volcengine-ark");
+  const mappings = new Map(provider.modelMappings.map((mapping) => [mapping.modelId, mapping]));
+  assert.equal(mappings.get("doubao-seedream-4-5-251128").supportsSequentialImageGeneration, true);
+  assert.equal(mappings.get("doubao-seedream-5-0-260128").supportsSequentialImageGeneration, true);
+  assert.equal(mappings.get("doubao-seedream-5-0-pro-260628").supportsSequentialImageGeneration, false);
 });
 
 test("per-token pricing has no per-image estimate", () => {
@@ -135,4 +181,5 @@ test("converts catalog options to the existing multi-model config shape", () => 
   assert.deepEqual(configs["gpt-image-2.5-flare"].complexities, []);
   assert.equal(configs["doubao-seedream-5-0-pro-260628"].supportsEdit, true);
   assert.deepEqual(configs["doubao-seedream-5-0-pro-260628"].sizes, ["auto", "2K", "4K"]);
+  assert.deepEqual(configs["doubao-seedream-5-0-pro-260628"].counts, ["1"]);
 });

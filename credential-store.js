@@ -125,6 +125,18 @@
     return "cdn";
   }
 
+  function routeForLegacyUrl(value) {
+    try {
+      const url = new URL(String(value || ""));
+      if (url.protocol === "https:" && url.hostname === "ark.cn-beijing.volces.com") {
+        return { providerId: "volcengine-ark", endpointId: "beijing", label: "迁移的火山方舟 Key" };
+      }
+    } catch (_error) {
+      // Legacy settings without a URL keep their original 12API behavior.
+    }
+    return { providerId: "12api", endpointId: endpointForLegacyUrl(value), label: "迁移的 12API Key" };
+  }
+
   function createCredentialStore(storage, idFactory = defaultId) {
     if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") {
       throw new Error("缺少可用的浏览器存储。");
@@ -203,7 +215,6 @@
     }
 
     function migrateLegacy(settings = {}) {
-      if (state.legacyMigrated) return list();
       const candidates = [];
       const keysByBaseUrl = settings.keysByBaseUrl && typeof settings.keysByBaseUrl === "object"
         ? settings.keysByBaseUrl
@@ -215,6 +226,27 @@
       [settings.legacyKey, settings.apiKey, settings.openaiImageApiKey].forEach((secret) => {
         if (secret) candidates.push({ baseUrl: settings.lastBaseUrl, secret });
       });
+
+      const legacyProviders = new Map();
+      candidates.forEach(({ baseUrl, secret }) => {
+        const normalized = normalizeSecret(secret);
+        if (!legacyProviders.has(normalized)) legacyProviders.set(normalized, new Set());
+        legacyProviders.get(normalized).add(routeForLegacyUrl(baseUrl).providerId);
+      });
+      let repaired = false;
+      state.credentials.forEach((credential) => {
+        const providers = legacyProviders.get(credential.secret);
+        if (credential.providerId !== "12api" || credential.label !== "迁移的 12API Key"
+          || providers?.size !== 1 || !providers.has("volcengine-ark")) return;
+        credential.providerId = "volcengine-ark";
+        credential.endpointId = "beijing";
+        credential.label = "迁移的火山方舟 Key";
+        repaired = true;
+      });
+      if (state.legacyMigrated) {
+        if (repaired) persist();
+        return list();
+      }
 
       const existing = new Set(state.credentials.map((item) => item.secret));
       candidates.forEach(({ baseUrl, secret }) => {
@@ -228,11 +260,9 @@
         existing.add(normalized);
         state.credentials.push({
           id: String(idFactory()),
-          providerId: "12api",
-          label: "迁移的 12API Key",
+          ...routeForLegacyUrl(baseUrl),
           secret: normalized,
           priceGroupId: "default",
-          endpointId: endpointForLegacyUrl(baseUrl),
           status: "active",
           lastFailure: null
         });

@@ -260,9 +260,23 @@
       "options": {
         "sizes": ["auto", "2K", "4K"], "qualities": ["auto"], "formats": ["png", "jpeg"],
         "backgrounds": ["auto"], "styles": ["auto"], "geminiResolutions": [],
-        "counts": ["1", "2", "3", "4", "5", "6", "7", "8"]
+        "counts": ["1"]
       },
       "limits": { "editMaxImages": 10, "editTypes": ["image/png", "image/jpeg"], "editMaxSizeMb": 10 }
+    },
+    {
+      "id": "doubao-seedream-5-5-261028",
+      "displayName": "Doubao Seedream 5.5",
+      "vendor": "ByteDance",
+      "releaseDate": "2026-10-28",
+      "description": "精准编辑、多图融合、小字与多语言渲染，支持原生透明及半透明背景。",
+      "capabilities": { "generate": true, "edit": true, "multiReference": true, "transparentBackground": true },
+      "options": {
+        "sizes": ["2K", "1K", "1.5K"], "qualities": [], "formats": ["png", "jpeg"],
+        "backgrounds": ["auto", "opaque", "transparent"], "styles": ["auto"], "geminiResolutions": [],
+        "counts": ["1"]
+      },
+      "limits": { "editMaxImages": 10, "editTypes": ["image/png", "image/jpeg", "image/webp"], "editMaxSizeMb": 30 }
     }
   ]
 }

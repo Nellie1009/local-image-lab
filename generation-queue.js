@@ -67,9 +67,10 @@
     }
 
     return {
-      enqueue(task) {
+      enqueue(task, { priority = false } = {}) {
         const snapshot = snapshotGenerationTask(task);
-        pending.push(snapshot);
+        if (priority) pending.unshift(snapshot);
+        else pending.push(snapshot);
         notify();
         schedule();
         return snapshot;

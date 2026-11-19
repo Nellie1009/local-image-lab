@@ -2,10 +2,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const ExcelJS = require("../vendor/exceljs.min.js");
 
 const {
   buildComparisonExportTable,
-  buildModelColumns,
   formatEstimatedPrice,
   getExportRecordKey
 } = require("../comparison-export.js");
@@ -15,15 +15,6 @@ test("uses the persistent result id as the cross-page selection key", () => {
   assert.equal(getExportRecordKey({ id: 7 }), "history-7");
 });
 
-test("places an individual estimated-price column immediately before each model result", () => {
-  assert.deepEqual(buildModelColumns(["gpt-image-2", "gemini-3.1-flash-image"]), [
-    { model: "gpt-image-2", kind: "price", header: "gpt-image-2 估计价格" },
-    { model: "gpt-image-2", kind: "result", header: "gpt-image-2" },
-    { model: "gemini-3.1-flash-image", kind: "price", header: "gemini-3.1-flash-image 估计价格" },
-    { model: "gemini-3.1-flash-image", kind: "result", header: "gemini-3.1-flash-image" }
-  ]);
-});
-
 test("formats each model estimate without combining prices", () => {
   assert.equal(formatEstimatedPrice({ estimatedPrice: 0.15 }), "¥0.150");
   assert.equal(formatEstimatedPrice({ estimatedPrice: 0.3 }), "¥0.300");
@@ -31,7 +22,7 @@ test("formats each model estimate without combining prices", () => {
   assert.equal(formatEstimatedPrice(null), "");
 });
 
-test("aligns selected model outputs by generation batch and image index", () => {
+test("exports each selected model result as a separate row without merging batches or prompts", () => {
   const table = buildComparisonExportTable([
     {
       resultId: "gpt-1",
@@ -84,8 +75,7 @@ test("aligns selected model outputs by generation batch and image index", () => 
     }
   ]);
 
-  assert.deepEqual(table.models, ["gpt-image-2", "gemini-3-pro-image-preview"]);
-  assert.equal(table.rows.length, 3);
+  assert.equal(table.rows.length, 5);
   assert.equal(table.rows[0].prompt, "一只猫");
   assert.deepEqual(table.rows[0].referenceImages, [{ name: "猫咪.png", dataUrl: "data:image/png;base64,ref-cat" }]);
   assert.deepEqual(table.rows[1].referenceImages, [{ name: "猫咪.png", dataUrl: "data:image/png;base64,ref-cat" }]);
@@ -93,26 +83,31 @@ test("aligns selected model outputs by generation batch and image index", () => 
     table.rows.map((row) => ({
       prompt: row.prompt,
       index: row.index,
-      gpt: row.images["gpt-image-2"]?.resultId,
-      gemini: row.images["gemini-3-pro-image-preview"]?.resultId
+      model: row.model,
+      result: row.record.resultId
     })),
     [
-      { prompt: "一只猫", index: 1, gpt: "gpt-1", gemini: "gemini-1" },
-      { prompt: "一只猫", index: 2, gpt: "gpt-2", gemini: "gemini-2" },
-      { prompt: "一片海", index: 1, gpt: "other-1", gemini: undefined }
+      { prompt: "一只猫", index: 1, model: "gpt-image-2", result: "gpt-1" },
+      { prompt: "一只猫", index: 1, model: "gemini-3-pro-image-preview", result: "gemini-1" },
+      { prompt: "一只猫", index: 2, model: "gpt-image-2", result: "gpt-2" },
+      { prompt: "一只猫", index: 2, model: "gemini-3-pro-image-preview", result: "gemini-2" },
+      { prompt: "一片海", index: 1, model: "gpt-image-2", result: "other-1" }
     ]
   );
 });
 
-test("keeps legacy history records with the same prompt in one export group", () => {
+test("keeps legacy records with the same prompt on separate rows and retains their own references", () => {
   const table = buildComparisonExportTable([
-    { id: 1, prompt: "旧记录", model: "dall-e-3", batchIndex: 0, createdAt: 1 },
-    { id: 2, prompt: "旧记录", model: "gemini-2.5-flash-image", batchIndex: 0, createdAt: 2 }
+    { id: 1, prompt: "旧记录", model: "dall-e-3", generation_parameters: { reference_images: ["first.png"] } },
+    { id: 2, prompt: "旧记录", model: "gemini-2.5-flash-image", generation_parameters: { reference_images: ["second.png"] } },
+    { id: 3, prompt: "旧记录", model: "dall-e-3" }
   ]);
 
-  assert.equal(table.rows.length, 1);
-  assert.equal(table.rows[0].images["dall-e-3"].id, 1);
-  assert.equal(table.rows[0].images["gemini-2.5-flash-image"].id, 2);
+  assert.equal(table.rows.length, 3);
+  assert.deepEqual(table.rows.map((row) => row.record.id), [1, 2, 3]);
+  assert.deepEqual(table.rows.map((row) => row.referenceImages), [
+    [{ name: "first.png" }], [{ name: "second.png" }], []
+  ]);
 });
 
 test("exports names for reference images from older history that has no stored source files", () => {
@@ -147,14 +142,14 @@ test("comparison rows retain provider metadata but strip credential secrets", ()
     secret: "must-not-export",
     batchIndex: 0
   }]);
-  const record = table.rows[0].images["gpt-image-2.5-flare"];
+  const record = table.rows[0].record;
   assert.equal(record.providerName, "12API");
   assert.equal(record.estimatedPrice, 0.225);
   assert.equal(record.credentialLabel, "默认 Key");
   assert.equal("secret" in record, false);
 });
 
-test("summarizes mixed provider routes for leading Excel metadata columns", () => {
+test("keeps each model's provider and price on its own export row", () => {
   const table = buildComparisonExportTable([
     {
       resultId: "r1",
@@ -180,10 +175,97 @@ test("summarizes mixed provider routes for leading Excel metadata columns", () =
     }
   ]);
 
-  assert.equal(table.rows[0].platforms, "12API / 火山方舟 Ark");
+  assert.equal(table.rows[0].platforms, "12API");
+  assert.equal(table.rows[1].platforms, "火山方舟 Ark");
   assert.equal(table.rows[0].priceGroups, "default");
-  assert.equal(formatEstimatedPrice(table.rows[0].images["gpt-image-2.5-flare"]), "¥0.150");
-  assert.equal(formatEstimatedPrice(table.rows[0].images["doubao-seedream-5-0-pro-260628"]), "¥0.300");
+  assert.equal(formatEstimatedPrice(table.rows[0].record), "¥0.150");
+  assert.equal(formatEstimatedPrice(table.rows[1].record), "¥0.300");
+});
+
+test("the Excel download keeps separate result rows, original references, and transparent PNG output bytes", async () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const exporter = html.slice(
+    html.indexOf("    async function exportSelectedImagesToExcel()"),
+    html.indexOf("    function setExportButtonsBusy(")
+  );
+  const dataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=";
+  const secondReference = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  const referenceHelper = html.match(/    async function prepareExcelReferenceImages\([\s\S]*?(?=    function blobToDataUrl\()/)?.[0] || "";
+  const imageDataHelper = html.slice(html.indexOf("    async function getExcelImageData("), html.indexOf("    async function prepareExcelReferenceImages("));
+  const records = [
+    { resultId: "a-1", model: "model-a", estimatedPrice: 0.15, batchIndex: 0 },
+    { resultId: "b-1", model: "model-b", estimatedPrice: 0.3, batchIndex: 0 },
+    { resultId: "a-2", model: "model-a", estimatedPrice: 0.15, batchIndex: 1 }
+  ].map((record) => ({ ...record, comparisonId: "same-batch", prompt: "same prompt", src: dataUrl, providerName: "platform", priceGroupId: "default" }));
+  let download;
+  const messages = [];
+  const scope = {
+    exportSelection: new Map(records.map((record) => [record.resultId, record])),
+    ExcelJS,
+    globalThis: { ExcelJS },
+    ComparisonExport: require("../comparison-export.js"),
+    Blob,
+    URL: { createObjectURL: (blob) => { download = blob; return "blob:download"; }, revokeObjectURL() {} },
+    document: { createElement: () => ({ click() {}, remove() {} }), body: { appendChild() {} } },
+    window: { setTimeout: (callback) => callback() },
+    setExportButtonsBusy() {},
+    showMessage: (message) => messages.push(message),
+    getErrorText: (error) => error.message,
+    getReferenceImagesForComparisons: async () => new Map([
+      ["same-batch", [{ name: "reference.png", dataUrl }, { name: "second.png", dataUrl: secondReference }]]
+    ]),
+    MultiModel: require("../multi-model.js"),
+    getExcelImageSize: async () => ({ width: 12, height: 12 }),
+    convertImageToPng: async () => { throw new Error("Existing PNG images must not be rasterized again"); }
+  };
+  await new Function(...Object.keys(scope), `${imageDataHelper}\n${referenceHelper}\n${exporter}\nreturn exportSelectedImagesToExcel();`)(...Object.values(scope));
+
+  assert.ok(download, messages.join("\n"));
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await download.arrayBuffer());
+  const sheet = workbook.getWorksheet("模型对比");
+  assert.equal(sheet.rowCount, 4);
+  assert.equal(sheet.columnCount, 7);
+  assert.deepEqual(sheet.getRow(1).values.slice(1), ["Prompt", "参考图", "平台", "价格分组", "模型", "估计价格", "生成结果"]);
+  assert.deepEqual([2, 3, 4].map((row) => [
+    sheet.getCell(row, 1).value, sheet.getCell(row, 5).value, sheet.getCell(row, 6).value
+  ]), [
+    ["same prompt", "model-a", "¥0.150"],
+    ["same prompt", "model-b", "¥0.300"],
+    ["same prompt", "model-a", "¥0.150"]
+  ]);
+  assert.deepEqual(sheet.getImages().map((image) => [image.range.tl.nativeCol, image.range.tl.nativeRow]), [
+    [1, 1], [1, 1], [6, 1], [1, 2], [1, 2], [6, 2], [1, 3], [1, 3], [6, 3]
+  ]);
+  for (const row of [1, 2, 3]) {
+    const references = sheet.getImages().filter((image) => image.range.tl.nativeCol === 1 && image.range.tl.nativeRow === row);
+    assert.deepEqual(references.map((image) => Buffer.from(workbook.getImage(image.imageId).buffer)), [
+      Buffer.from(dataUrl.split(",")[1], "base64"), Buffer.from(secondReference.split(",")[1], "base64")
+    ]);
+    const output = sheet.getImages().find((image) => image.range.tl.nativeCol === 6 && image.range.tl.nativeRow === row);
+    const embedded = workbook.getImage(output.imageId);
+    assert.equal(embedded.extension, "png");
+    assert.deepEqual(Buffer.from(embedded.buffer), Buffer.from(dataUrl.split(",")[1], "base64"));
+  }
+});
+
+test("lays out twenty separate reference images without changing their contents or overflowing the row", async () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const helper = html.match(/    async function prepareExcelReferenceImages\([\s\S]*?(?=    function blobToDataUrl\()/)?.[0] || "";
+  const references = Array.from({ length: 20 }, (_, index) => ({ dataUrl: `original-${index}` }));
+  const prepare = new Function("getExcelImageData", `${helper}\nreturn prepareExcelReferenceImages;`)(
+    async (source) => ({ dataUrl: source, extension: "jpeg", size: { width: 184, height: 142 } })
+  );
+  const layout = await prepare(references);
+  assert.deepEqual(layout.images.map((image) => image.dataUrl), references.map((image) => image.dataUrl));
+  assert.ok(layout.height <= 500);
+  for (const image of layout.images) {
+    assert.equal(image.extension, "jpeg");
+    assert.ok(image.x + image.size.width <= 272);
+    assert.ok(image.y + image.size.height <= layout.height + 0.001);
+    assert.ok(image.size.width > 0 && image.size.height > 0);
+  }
+  assert.deepEqual(await prepare([{ name: "missing.png" }]), { images: [], height: 0 });
 });
 
 test("the history serializer persists route labels without a credential secret", () => {
@@ -209,8 +291,6 @@ test("the page preserves selection data in history and wires the Excel exporter"
   assert.match(html, /id="export-selection-history"/);
   assert.match(html, /id="export-selection-home"/);
   assert.match(html, /id="clear-export-selection-home"/);
-  assert.match(html, /ComparisonExport\.buildModelColumns\(table\.models\)/);
-  assert.match(html, /ComparisonExport\.formatEstimatedPrice\(row\.images\[column\.model\]\)/);
   assert.match(html, /HISTORY_REFERENCE_STORE_NAME/);
   assert.match(html, /exportReferenceImages/);
 });

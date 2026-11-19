@@ -89,6 +89,16 @@ test("estimates quality multipliers and paid reference images", () => {
   assert.equal(ark.estimatedPrice, 0.64);
 });
 
+test("Seedream 5.5 reuses Ark credentials and charges every reference plus output image", () => {
+  const credentials = [{ ...activeDefaultCredential, providerId: "volcengine-ark", endpointId: "beijing" }];
+  const [generation] = Router.buildCandidates({ modelId: "doubao-seedream-5-5-261028", isEdit: false, count: 1, catalog, credentials });
+  const [edit] = Router.buildCandidates({ modelId: "doubao-seedream-5-5-261028", isEdit: true, count: 1, referenceImageCount: 3, catalog, credentials });
+  assert.ok(generation);
+  assert.equal(generation.estimatedPrice, 0.13);
+  assert.equal(edit.estimatedPrice, 0.28);
+  assert.equal(edit.mapping.adapter, "ark-images");
+});
+
 test("filters inactive credentials and unsupported capabilities", () => {
   const candidates = Router.buildCandidates({
     modelId: "gemini-3.1-flash-image",

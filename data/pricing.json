@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "currency": "CNY",
-  "updatedAt": "2026-11-10",
+  "updatedAt": "2026-11-19",
   "sources": [
     {
       "providerId": "12api",
@@ -128,6 +128,12 @@
           "modelId": "doubao-seedream-5-0-pro-260628",
           "groups": [
             { "id": "default", "name": "默认", "billingType": "per_image", "availabilityPercent": null, "outputImagePrice": 0.3, "referenceImagePrice": 0.02, "freeReferenceImages": 1 }
+          ]
+        },
+        {
+          "modelId": "doubao-seedream-5-5-261028",
+          "groups": [
+            { "id": "default", "name": "默认", "billingType": "per_image", "availabilityPercent": null, "outputImagePrice": 0.13, "referenceImagePrice": 0.05, "freeReferenceImages": 0 }
           ]
         }
       ]

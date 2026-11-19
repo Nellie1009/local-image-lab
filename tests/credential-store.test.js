@@ -109,6 +109,55 @@ test("migrates legacy keys once, deduplicates secrets, and masks them", () => {
   assert.equal(Credentials.maskSecret(store.list()[0].secret), "••••9999");
 });
 
+test("legacy migration identifies Ark by its saved URL instead of labeling every key as 12API", () => {
+  let nextId = 0;
+  const store = Credentials.createCredentialStore(memoryStorage(), () => `legacy-${++nextId}`);
+  store.migrateLegacy({ keysByBaseUrl: {
+    "https://cdn.12ai.org": "sk-test-twelve",
+    "https://ark.cn-beijing.volces.com/api/v3": "ark-test-only"
+  } });
+  assert.deepEqual(store.list().map((credential) => [credential.providerId, credential.endpointId, credential.label]), [
+    ["12api", "cdn", "迁移的 12API Key"],
+    ["volcengine-ark", "beijing", "迁移的火山方舟 Key"]
+  ]);
+});
+
+test("repairs an incorrectly migrated Ark label without adding deleted keys or changing its status", () => {
+  const storage = memoryStorage({ local_image_lab_credentials_v1: JSON.stringify({
+    version: 1, legacyMigrated: true, credentials: [{
+      id: "original-id", providerId: "12api", label: "迁移的 12API Key", secret: "ark-test-only", status: "exhausted",
+      endpointId: "cdn", priceGroupId: "default", lastFailure: { message: "test quota" }
+    }]
+  }) });
+  const settings = { keysByBaseUrl: {
+    "https://ark.cn-beijing.volces.com/api/v3": "ark-test-only",
+    "https://cdn.12ai.org": "deleted-test-key"
+  } };
+  const store = Credentials.createCredentialStore(storage);
+  const [repaired] = store.migrateLegacy(settings);
+  assert.equal(store.list().length, 1);
+  assert.equal(repaired.id, "original-id");
+  assert.equal(repaired.providerId, "volcengine-ark");
+  assert.equal(repaired.endpointId, "beijing");
+  assert.equal(repaired.status, "exhausted");
+  assert.equal(repaired.secret, "ark-test-only");
+  assert.deepEqual(repaired.lastFailure, { message: "test quota" });
+  assert.equal(Credentials.createCredentialStore(storage).list()[0].providerId, "volcengine-ark");
+});
+
+test("does not reassign user-named credentials or ambiguous legacy keys", () => {
+  const store = Credentials.createCredentialStore(memoryStorage());
+  store.add({ providerId: "12api", label: "用户自己的命名", secret: "test-user-key" });
+  store.add({ providerId: "12api", label: "迁移的 12API Key", secret: "test-shared-key" });
+  store.migrateLegacy({});
+  store.migrateLegacy({ keysByBaseUrl: {
+    "https://ark.cn-beijing.volces.com": "test-user-key",
+    "https://ark.cn-beijing.volces.com/api/v3": "test-shared-key",
+    "https://cdn.12ai.org": "test-shared-key"
+  } });
+  assert.deepEqual(store.list().map((credential) => credential.providerId), ["12api", "12api"]);
+});
+
 test("disables, enables, and removes one credential", () => {
   const store = Credentials.createCredentialStore(memoryStorage(), () => "cred-1");
   store.add({ providerId: "12api", secret: "sk-secret1234" });

@@ -63,9 +63,10 @@
         }
       ],
       "modelMappings": [
-        { "modelId": "doubao-seedream-4-5-251128", "requestModel": "doubao-seedream-4-5-251128", "adapter": "ark-images" },
-        { "modelId": "doubao-seedream-5-0-260128", "requestModel": "doubao-seedream-5-0-260128", "adapter": "ark-images" },
-        { "modelId": "doubao-seedream-5-0-pro-260628", "requestModel": "doubao-seedream-5-0-pro-260628", "adapter": "ark-images" }
+        { "modelId": "doubao-seedream-4-5-251128", "requestModel": "doubao-seedream-4-5-251128", "adapter": "ark-images", "supportsSequentialImageGeneration": true },
+        { "modelId": "doubao-seedream-5-0-260128", "requestModel": "doubao-seedream-5-0-260128", "adapter": "ark-images", "supportsSequentialImageGeneration": true },
+        { "modelId": "doubao-seedream-5-0-pro-260628", "requestModel": "doubao-seedream-5-0-pro-260628", "adapter": "ark-images", "supportsSequentialImageGeneration": false },
+        { "modelId": "doubao-seedream-5-5-261028", "requestModel": "doubao-seedream-5-5-261028", "adapter": "ark-images", "supportsSequentialImageGeneration": false, "supportsOutputFormat": true, "supportsBackground": true }
       ],
       "quotaErrors": {
         "statusCodes": [402],

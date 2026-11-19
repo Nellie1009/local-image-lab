@@ -157,6 +157,28 @@ test("routes 12API OpenAI image requests through the local proxy without changin
   assert.equal(Adapters.buildLocalProxyRequest(generation, "http://127.0.0.1:8766/__proxy"), null);
 });
 
+test("discovers a healthy alternate local proxy port", async () => {
+  const checked = [];
+  const proxyUrl = await Adapters.findLocalProxyUrl(async (url) => {
+    checked.push(url);
+    if (url.includes(":8766/")) return { ok: false };
+    return { ok: true, json: async () => ({ ok: true }) };
+  }, 8766);
+
+  assert.equal(proxyUrl, "http://127.0.0.1:8767/__proxy");
+  assert.deepEqual(checked, [
+    "http://127.0.0.1:8766/__proxy/health",
+    "http://127.0.0.1:8767/__proxy/health"
+  ]);
+});
+
+test("returns no local proxy URL when no health endpoint answers", async () => {
+  const proxyUrl = await Adapters.findLocalProxyUrl(async () => {
+    throw new TypeError("Failed to fetch");
+  });
+  assert.equal(proxyUrl, null);
+});
+
 test("builds Gemini requests from the mapped request model", () => {
   const descriptor = Adapters.buildGeminiRequest({
     origin: "https://cdn.12ai.org",
@@ -171,11 +193,12 @@ test("builds Gemini requests from the mapped request model", () => {
   assert.equal(descriptor.adapterId, "gemini-native");
 });
 
-test("builds Ark JSON requests with references and sequential output controls", () => {
+test("builds Ark JSON requests with references and sequential output controls for supported models", () => {
   const descriptor = Adapters.buildArkRequest({
     origin: "https://ark.cn-beijing.volces.com",
     apiKey: "ark-secret",
-    modelId: "doubao-seedream-5-0-pro-260628",
+    modelId: "doubao-seedream-5-0-260128",
+    supportsSequentialImageGeneration: true,
     payload: { prompt: "poster", size: "4K", n: 3, output_format: "png" },
     imageDataUrls: ["data:image/png;base64,AAAA", "data:image/jpeg;base64,BBBB"]
   });
@@ -188,6 +211,41 @@ test("builds Ark JSON requests with references and sequential output controls", 
   assert.equal(body.response_format, "b64_json");
   assert.equal(body.watermark, false);
   assert.equal("output_format" in body, false);
+});
+
+test("omits sequential output controls for Seedream 5.0 Pro for every requested count", () => {
+  for (const count of [1, 3]) {
+    const descriptor = Adapters.buildArkRequest({
+      origin: "https://ark.cn-beijing.volces.com",
+      apiKey: "ark-secret",
+      modelId: "doubao-seedream-5-0-pro-260628",
+      supportsSequentialImageGeneration: false,
+      payload: { prompt: "poster", n: count }
+    });
+    const body = JSON.parse(descriptor.options.body);
+    assert.equal("sequential_image_generation" in body, false);
+    assert.equal("sequential_image_generation_options" in body, false);
+  }
+});
+
+test("Seedream 5.5 sends PNG and native transparency without unsupported sequential parameters", () => {
+  const request = Adapters.buildArkRequest({
+    origin: "https://ark.cn-beijing.volces.com", apiKey: "test-only", modelId: "doubao-seedream-5-5-261028",
+    supportsOutputFormat: true, supportsBackground: true, supportsSequentialImageGeneration: false,
+    payload: { prompt: "transparent sticker", size: "2K", n: 1, output_format: "png", background: "transparent" },
+    imageDataUrls: ["data:image/png;base64,AAAA"]
+  });
+  const body = JSON.parse(request.options.body);
+  assert.equal(request.url, "https://ark.cn-beijing.volces.com/api/v3/images/generations");
+  assert.equal(body.model, "doubao-seedream-5-5-261028");
+  assert.equal(body.output_format, "png");
+  assert.equal(body.background, "transparent");
+  assert.equal(body.size, "2K");
+  assert.equal(body.response_format, "b64_json");
+  assert.deepEqual(body.image, ["data:image/png;base64,AAAA"]);
+  assert.equal("sequential_image_generation" in body, false);
+  assert.equal("sequential_image_generation_options" in body, false);
+  assert.equal("n" in body, false);
 });
 
 test("redacts API keys and inline image contents from diagnostics", () => {

@@ -65,6 +65,26 @@
     };
   }
 
+  async function findLocalProxyUrl(fetchImpl, preferredPort = 8766) {
+    const ports = [...new Set([Number(preferredPort), 8766, 8767])]
+      .filter((port) => Number.isInteger(port) && [8766, 8767].includes(port));
+    for (const port of ports) {
+      const baseUrl = `http://127.0.0.1:${port}`;
+      try {
+        const response = await fetchImpl(`${baseUrl}/__proxy/health`, {
+          method: "GET",
+          cache: "no-store"
+        });
+        if (!response.ok) continue;
+        const health = await response.json();
+        if (health?.ok === true) return `${baseUrl}/__proxy`;
+      } catch (_error) {
+        // A missing or occupied non-proxy port should not prevent checking the next one.
+      }
+    }
+    return null;
+  }
+
   function openAiPayload(modelId, payload) {
     const body = compactObject({ ...payload, model: modelId });
     delete body.gemini_resolution;
@@ -145,6 +165,17 @@
     const payload = input.payload || {};
     const count = Math.max(1, Number(payload.n) || 1);
     const images = Array.isArray(input.imageDataUrls) ? input.imageDataUrls.filter(Boolean) : [];
+    const sequentialImageGeneration = input.supportsSequentialImageGeneration
+      ? {
+        sequential_image_generation: count > 1 ? "auto" : "disabled",
+        sequential_image_generation_options: count > 1 ? { max_images: count } : undefined
+      }
+      : {};
+    const background = input.supportsBackground && ["auto", "opaque", "transparent"].includes(payload.background)
+      ? payload.background : undefined;
+    const outputFormat = input.supportsOutputFormat
+      ? (background === "transparent" ? "png" : ["png", "jpeg"].includes(payload.output_format) ? payload.output_format : "png")
+      : undefined;
     const body = compactObject({
       model: input.modelId,
       prompt: payload.prompt,
@@ -152,8 +183,9 @@
       size: payload.size,
       response_format: "b64_json",
       watermark: false,
-      sequential_image_generation: count > 1 ? "auto" : "disabled",
-      sequential_image_generation_options: count > 1 ? { max_images: count } : undefined
+      output_format: outputFormat,
+      background,
+      ...sequentialImageGeneration
     });
     return {
       adapterId: "ark-images",
@@ -236,6 +268,7 @@
     buildGeminiRequest,
     buildLocalProxyRequest,
     buildOpenAiRequest,
+    findLocalProxyUrl,
     formatFetchFailure,
     redactRequestDescriptor,
     resolveEndpoint

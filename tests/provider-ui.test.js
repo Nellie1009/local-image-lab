@@ -101,6 +101,15 @@ test("credential rows display and copy API URLs while unconfigured sources stay 
   assert.match(html, /providersById\.has\(credential\.providerId\)/);
 });
 
+test("local proxy port can switch to the alternate port when the default is occupied", () => {
+  assert.match(html, /new URLSearchParams\(window\.location\.search\)\.get\("localProxyPort"\) === "8767" \? 8767 : 8766/);
+  assert.match(html, /ProviderAdapters\.findLocalProxyUrl\(fetch\.bind\(window\), LOCAL_IMAGE_PROXY_PORT\)/);
+  assert.match(html, /requestRecord\.transportUrl/);
+  assert.match(html, /8766\|8767/);
+  assert.match(html, /本机图片代理连接中断/);
+  assert.match(html, /页面会自动检测 8766 和 8767 端口/);
+});
+
 test("saved credential rows show URL before API Key with matching field styling", () => {
   assert.match(html, /main\.append\(name\);[\s\S]*?urlInput\.className = "credential-value";[\s\S]*?main\.appendChild\(urlLine\);[\s\S]*?secret\.className = "credential-value credential-secret-display";[\s\S]*?main\.append\(secret, meta\);/);
   assert.match(html, /\.credential-value\s*\{[^}]*min-height: 40px;[^}]*padding: 11px 12px;[^}]*font-size: 12px;/);

@@ -6,6 +6,13 @@
   const ADAPTER_IDS = new Set(["openai-images", "gemini-native", "ark-images"]);
 
   async function loadCatalogs(fetchImpl = globalThis.fetch, rootPath = "data") {
+    if (globalThis.location?.protocol === "file:") {
+      const raw = globalThis.ImageLabCatalogData;
+      if (!raw) throw new Error("本地模型目录快照未加载，请确认 catalog-data.js 与 index.html 在同一目录，并刷新页面。");
+      const errors = validateCatalogs(raw);
+      if (errors.length) throw new Error(errors.join("\n"));
+      return createCatalogIndex(raw);
+    }
     if (typeof fetchImpl !== "function") throw new Error("当前环境不支持加载目录文件。");
     const names = ["providers", "models", "pricing"];
     const values = await Promise.all(names.map(async (name) => {

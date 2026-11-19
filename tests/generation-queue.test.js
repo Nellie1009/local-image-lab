@@ -64,3 +64,21 @@ test("generation submissions keep their own snapshot and run one batch at a time
   assert.ok(states.some((state) => state.running === 1 && state.pending === 1));
 });
 
+test("prioritized retries run before later batches without overlapping the running batch", async () => {
+  const { createGenerationQueue } = require(modulePath);
+  const seen = [];
+  let release;
+  const queue = createGenerationQueue({ worker: async (task) => {
+    seen.push(task.sharedPayload.prompt);
+    if (seen.length === 1) await new Promise((resolve) => { release = resolve; });
+  } });
+  queue.enqueue({ sharedPayload: { prompt: "running" } });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  queue.enqueue({ sharedPayload: { prompt: "next batch" } });
+  queue.enqueue({ sharedPayload: { prompt: "retry" } }, { priority: true });
+  assert.deepEqual(seen, ["running"]);
+  release();
+  await queue.whenIdle();
+  assert.deepEqual(seen, ["running", "retry", "next batch"]);
+});
+
