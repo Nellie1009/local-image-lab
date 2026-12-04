@@ -198,6 +198,10 @@ test("the Excel download keeps separate result rows, original references, and tr
     { resultId: "a-2", model: "model-a", estimatedPrice: 0.15, batchIndex: 1 }
   ].map((record) => ({ ...record, comparisonId: "same-batch", prompt: "same prompt", src: dataUrl, providerName: "platform", priceGroupId: "default" }));
   let download;
+  const releasedUrls = [];
+  const downloadNotice = { hidden: true };
+  const downloadLink = { click() {} };
+  const downloadSummary = {};
   const messages = [];
   const scope = {
     exportSelection: new Map(records.map((record) => [record.resultId, record])),
@@ -205,7 +209,11 @@ test("the Excel download keeps separate result rows, original references, and tr
     globalThis: { ExcelJS },
     ComparisonExport: require("../comparison-export.js"),
     Blob,
-    URL: { createObjectURL: (blob) => { download = blob; return "blob:download"; }, revokeObjectURL() {} },
+    URL: { createObjectURL: (blob) => { download = blob; return "blob:download"; }, revokeObjectURL: (url) => releasedUrls.push(url) },
+    excelDownloadUrl: "",
+    excelDownloadNotice: downloadNotice,
+    excelDownloadLink: downloadLink,
+    excelDownloadSummary: downloadSummary,
     document: { createElement: () => ({ click() {}, remove() {} }), body: { appendChild() {} } },
     window: { setTimeout: (callback) => callback() },
     setExportButtonsBusy() {},
@@ -221,6 +229,10 @@ test("the Excel download keeps separate result rows, original references, and tr
   await new Function(...Object.keys(scope), `${imageDataHelper}\n${referenceHelper}\n${exporter}\nreturn exportSelectedImagesToExcel();`)(...Object.values(scope));
 
   assert.ok(download, messages.join("\n"));
+  assert.equal(downloadNotice.hidden, false, "the prepared file remains available if auto-download is blocked");
+  assert.equal(downloadLink.href, "blob:download");
+  assert.match(downloadLink.download, /\.xlsx$/);
+  assert.deepEqual(releasedUrls, [], "do not revoke a file before the user can manually download it");
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(await download.arrayBuffer());
   const sheet = workbook.getWorksheet("模型对比");
@@ -266,6 +278,25 @@ test("lays out twenty separate reference images without changing their contents 
     assert.ok(image.size.width > 0 && image.size.height > 0);
   }
   assert.deepEqual(await prepare([{ name: "missing.png" }]), { images: [], height: 0 });
+});
+
+test("a blocked automatic download keeps the file available and only replaces the previous URL on the next export", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const source = html.slice(html.indexOf("    function publishExcelDownload("), html.indexOf("    function setExportButtonsBusy("));
+  const link = { click() { throw new Error("Automatic downloads blocked"); } };
+  const notice = { hidden: true };
+  const revoked = [];
+  let nextUrl = 0;
+  const publish = new Function("URL", "excelDownloadLink", "excelDownloadNotice", "excelDownloadSummary", `let excelDownloadUrl = ""; ${source}; return publishExcelDownload;`)(
+    { createObjectURL: () => `blob:file-${++nextUrl}`, revokeObjectURL: (url) => revoked.push(url) }, link, notice, {}
+  );
+  assert.doesNotThrow(() => publish(new Blob(["test"]), 10));
+  assert.equal(notice.hidden, false);
+  assert.equal(link.href, "blob:file-1");
+  assert.deepEqual(revoked, []);
+  publish(new Blob(["second export"]), 2);
+  assert.equal(link.href, "blob:file-2");
+  assert.deepEqual(revoked, ["blob:file-1"]);
 });
 
 test("the history serializer persists route labels without a credential secret", () => {

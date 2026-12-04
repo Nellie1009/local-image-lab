@@ -64,7 +64,7 @@ function createServer() {
     if (!applyCors(request, response)) return sendJson(response, 403, { error: { message: "仅允许本机页面访问代理。" } });
 
     if (request.url === "/__proxy/health" && request.method === "GET") {
-      return sendJson(response, 200, { ok: true });
+      return sendJson(response, 200, { ok: true, service: "local-image-lab-proxy" });
     }
     if (request.url !== "/__proxy") return sendJson(response, 404, { error: { message: "Not found" } });
     if (request.method === "OPTIONS") {
@@ -94,16 +94,24 @@ function createServer() {
       }
       upstream.pipe(response);
     });
-    const timeout = setTimeout(() => upstreamRequest.destroy(new Error("请求超时")), 175000);
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      upstreamRequest.destroy(new Error("等待上游超过 600 秒，服务端可能仍在生成，未自动重发。"));
+    }, 600000);
     upstreamRequest.on("close", () => clearTimeout(timeout));
     upstreamRequest.on("error", (error) => {
+      if (response.destroyed) return;
       if (!response.headersSent) {
-        sendJson(response, 502, { error: { message: `本机代理连接 12API 失败：${error.code || error.message}` } });
+        sendJson(response, timedOut ? 408 : 502, { error: { message: `本机代理连接 12API 失败：${error.code || error.message}` } });
       } else {
         response.destroy();
       }
     });
     request.on("aborted", () => upstreamRequest.destroy());
+    response.on("close", () => {
+      if (!response.writableEnded) upstreamRequest.destroy();
+    });
     request.pipe(upstreamRequest);
   });
 }

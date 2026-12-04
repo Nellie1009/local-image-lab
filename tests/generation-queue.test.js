@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const modulePath = path.join(__dirname, "..", "generation-queue.js");
 
-test("generation submissions keep their own snapshot and run one batch at a time", async () => {
+test("generation submissions freeze inputs and start concurrently without waiting for earlier batches", async () => {
   assert.equal(fs.existsSync(modulePath), true, "generation-queue.js should exist");
   const { createGenerationQueue } = require(modulePath);
   const seen = [];
@@ -49,22 +49,25 @@ test("generation submissions keep their own snapshot and run one batch at a time
   first.sharedPayload.prompt = "changed prompt";
 
   await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.deepEqual(seen, [{ prompt: "first prompt", model: "model-a", image: "first.png" }]);
-  assert.deepEqual(queue.getState(), { running: 1, pending: 1 });
+  assert.deepEqual(seen, [
+    { prompt: "first prompt", model: "model-a", image: "first.png" },
+    { prompt: "second prompt", model: "model-b", image: "second.png" }
+  ]);
+  assert.deepEqual(queue.getState(), { running: 1, pending: 0 });
 
   releaseFirst();
   await queue.whenIdle();
 
-  assert.equal(maxActive, 1);
+  assert.equal(maxActive, 2);
   assert.deepEqual(seen, [
     { prompt: "first prompt", model: "model-a", image: "first.png" },
     { prompt: "second prompt", model: "model-b", image: "second.png" }
   ]);
   assert.deepEqual(queue.getState(), { running: 0, pending: 0 });
-  assert.ok(states.some((state) => state.running === 1 && state.pending === 1));
+  assert.ok(states.some((state) => state.running === 2 && state.pending === 0));
 });
 
-test("prioritized retries run before later batches without overlapping the running batch", async () => {
+test("retries and later batches start immediately while an earlier batch is still running", async () => {
   const { createGenerationQueue } = require(modulePath);
   const seen = [];
   let release;
@@ -76,9 +79,10 @@ test("prioritized retries run before later batches without overlapping the runni
   await new Promise((resolve) => setTimeout(resolve, 0));
   queue.enqueue({ sharedPayload: { prompt: "next batch" } });
   queue.enqueue({ sharedPayload: { prompt: "retry" } }, { priority: true });
-  assert.deepEqual(seen, ["running"]);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(seen, ["running", "next batch", "retry"]);
   release();
   await queue.whenIdle();
-  assert.deepEqual(seen, ["running", "retry", "next batch"]);
+  assert.deepEqual(seen, ["running", "next batch", "retry"]);
 });
 

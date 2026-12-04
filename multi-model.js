@@ -159,11 +159,7 @@
     const controller = new AbortController();
     const externalSignal = options.signal;
     let timedOut = false;
-    const abortFromExternal = () => controller.abort(externalSignal.reason);
-    if (externalSignal) {
-      if (externalSignal.aborted) abortFromExternal();
-      else externalSignal.addEventListener("abort", abortFromExternal, { once: true });
-    }
+    const signal = externalSignal ? AbortSignal.any([externalSignal, controller.signal]) : controller.signal;
 
     const timer = setTimeout(() => {
       timedOut = true;
@@ -171,7 +167,7 @@
     }, duration);
 
     try {
-      return await request(url, { ...options, signal: controller.signal });
+      return await request(url, { ...options, signal });
     } catch (error) {
       if (!timedOut) throw error;
       const timeoutError = new Error(`请求超过 ${Math.round(duration / 1000)} 秒仍未响应。`);
@@ -180,7 +176,6 @@
       throw timeoutError;
     } finally {
       clearTimeout(timer);
-      externalSignal?.removeEventListener("abort", abortFromExternal);
     }
   }
 

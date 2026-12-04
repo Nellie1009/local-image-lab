@@ -80,6 +80,23 @@
       display: none;
     }
 
+    .excel-download-notice {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+      color: var(--ink);
+      font-size: 13px;
+    }
+
+    .excel-download-notice[hidden] {
+      display: none;
+    }
+
     main {
       display: grid;
       grid-template-columns: minmax(320px, 430px) 1fr;
@@ -1058,6 +1075,50 @@
       gap: 14px;
     }
 
+    .canvas-wrap:has(.generation-batch) {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 24px;
+    }
+
+    .generation-batch { min-width: 0; }
+    .generation-batch-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .generation-batch-head h3 { margin: 0; font-size: 14px; }
+    .generation-stop-button[hidden] { display: none; }
+    .generation-stop-button::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 1px;
+      background: currentColor;
+    }
+    .model-result-head:has(.generation-stop-button) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 5px 10px;
+    }
+    .model-result-head:has(.generation-stop-button) .model-result-badge { grid-column: 1; }
+    .model-result-head .generation-stop-button {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      min-height: 34px;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+    .generation-batch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+      align-items: start;
+      gap: 14px;
+    }
+
     .model-result {
       min-width: 0;
       overflow: hidden;
@@ -1434,9 +1495,12 @@
 
     .lightbox-dialog {
       width: min(1440px, 100%);
+      height: calc(100vh - 48px);
+      height: calc(100dvh - 48px);
       max-height: calc(100vh - 48px);
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+      grid-template-rows: minmax(0, 1fr);
       overflow: hidden;
       border-radius: 8px;
       background: #171b19;
@@ -1444,30 +1508,69 @@
     }
 
     .lightbox-dialog:not(.has-details) {
-      width: auto;
-      display: block;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
       background: transparent;
       box-shadow: none;
     }
 
     .lightbox-media {
+      position: relative;
+      height: 100%;
       min-width: 0;
       min-height: 0;
       display: grid;
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr);
       place-items: center;
       padding: 18px;
-      overflow: auto;
+      overflow: hidden;
     }
 
+    .lightbox-nav {
+      position: absolute;
+      z-index: 1;
+      top: 50%;
+      transform: translateY(-50%);
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--ink);
+      font-size: 24px;
+      cursor: pointer;
+    }
+    .lightbox-nav.previous { left: 10px; }
+    .lightbox-nav.next { right: 10px; }
+    .lightbox-nav:disabled { opacity: 0.35; cursor: default; }
+    .lightbox-counter {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 4px 9px;
+      border-radius: 4px;
+      background: rgba(23, 27, 25, 0.8);
+      color: #fff;
+      font-size: 12px;
+      pointer-events: none;
+    }
+    .lightbox-nav[hidden], .lightbox-counter[hidden] { display: none; }
+
     .lightbox img {
+      display: block;
       max-width: 100%;
-      max-height: calc(100vh - 84px);
+      max-height: 100%;
       object-fit: contain;
       border-radius: 8px;
       background: #fff;
     }
 
     .lightbox-details {
+      min-height: 0;
       overflow: auto;
       padding: 20px;
       background: var(--panel);
@@ -1512,6 +1615,7 @@
 
     .lightbox-close {
       position: absolute;
+      z-index: 2;
       top: 16px;
       right: 16px;
       width: 42px;
@@ -1542,6 +1646,8 @@
       }
 
       .lightbox-dialog {
+        height: calc(100vh - 24px);
+        height: calc(100dvh - 24px);
         max-height: calc(100vh - 24px);
         grid-template-columns: 1fr;
         grid-template-rows: minmax(220px, 56vh) minmax(0, 1fr);
@@ -1552,7 +1658,7 @@
       }
 
       .lightbox img {
-        max-height: 52vh;
+        max-height: 100%;
       }
 
       .preview {
@@ -1595,6 +1701,11 @@
         <a class="ghost-button" href="#home" id="history-return-link" hidden>返回生图台</a>
       </div>
     </header>
+
+    <div class="excel-download-notice" id="excel-download-notice" hidden>
+      <span id="excel-download-summary" role="status" aria-live="polite"></span>
+      <a class="download-button" id="excel-download-link">下载 Excel</a>
+    </div>
 
     <main class="page" id="home-page">
       <section class="panel">
@@ -1942,7 +2053,10 @@
     <button class="lightbox-close" type="button" id="lightbox-close" aria-label="关闭大图">×</button>
     <div class="lightbox-dialog" id="lightbox-dialog">
       <div class="lightbox-media">
+        <button class="lightbox-nav previous" id="lightbox-previous" type="button" title="上一张" aria-label="上一张" hidden>&#8592;</button>
         <img id="lightbox-image" alt="大图预览">
+        <button class="lightbox-nav next" id="lightbox-next" type="button" title="下一张" aria-label="下一张" hidden>&#8594;</button>
+        <span class="lightbox-counter" id="lightbox-counter" aria-live="polite" hidden></span>
       </div>
       <aside class="lightbox-details" id="lightbox-details" hidden>
         <h2>图片参数</h2>
@@ -1988,6 +2102,10 @@
     const canvasWrap = document.querySelector("#canvas-wrap");
     const previewState = document.querySelector("#preview-state");
     const messageEl = document.querySelector("#message");
+    const excelDownloadNotice = document.querySelector("#excel-download-notice");
+    const excelDownloadSummary = document.querySelector("#excel-download-summary");
+    const excelDownloadLink = document.querySelector("#excel-download-link");
+    let excelDownloadUrl = "";
     const requestJsonEl = document.querySelector("#request-json");
     const actionsEl = document.querySelector("#actions");
     const historyExportSelectionStatus = document.querySelector("#history-export-selection-status");
@@ -2010,6 +2128,10 @@
     const lightboxDetails = document.querySelector("#lightbox-details");
     const lightboxParameters = document.querySelector("#lightbox-parameters");
     const lightboxClose = document.querySelector("#lightbox-close");
+    const lightboxPrevious = document.querySelector("#lightbox-previous");
+    const lightboxNext = document.querySelector("#lightbox-next");
+    const lightboxCounter = document.querySelector("#lightbox-counter");
+    let lightboxGallery = { items: [], index: -1 };
     const modelSelect = document.querySelector("#model");
     const modelPicker = document.querySelector("#model-picker");
     const modelSummary = document.querySelector("#model-summary");
@@ -2072,7 +2194,7 @@
     const GEMINI_INLINE_REQUEST_MAX_BYTES = 20 * 1024 * 1024;
     const GEMINI_JSON_OVERHEAD_BYTES = 256 * 1024;
     const PROMPT_MAX_LENGTH = 32000;
-    const RETRYABLE_STATUS_CODES = new Set([408, 409, 425, 429, 500, 502, 503, 504]);
+    const RETRYABLE_STATUS_CODES = new Set([409, 425, 429, 500, 502, 503, 504]);
     let selectedSourceImages = [];
     let selectedMarkupFile = null;
     let selectedMaskFile = null;
@@ -2081,6 +2203,8 @@
     let modelResultPanels = new Map();
     let modelRequestRecords = new Map();
     let activeComparisonModels = [];
+    const generationBatches = new Map();
+    let latestGenerationBatchId = "";
     let providerCatalog = null;
     let modelConfigs = {};
     let credentialStore = null;
@@ -2092,7 +2216,7 @@
     const generationQueue = GenerationQueue.createGenerationQueue({
       worker: runGenerationBatch,
       onStateChange: updateGenerationQueueState,
-      onTaskError: (error) => showMessage(`生成队列出错：${getErrorText(error)}`)
+      onTaskError: (error) => showMessage(`生成任务出错：${getErrorText(error)}`)
     });
 
     const OPTION_SETS = {
@@ -2393,11 +2517,19 @@
       button.addEventListener("click", clearExportSelection);
     });
     lightboxClose.addEventListener("click", closeLightbox);
+    lightboxPrevious.addEventListener("click", () => navigateLightbox(-1));
+    lightboxNext.addEventListener("click", () => navigateLightbox(1));
     lightbox.addEventListener("click", (event) => {
       if (event.target === lightbox) closeLightbox();
     });
     window.addEventListener("keydown", (event) => {
       if (event.key === "Escape") closeLightbox();
+      if (!lightbox.classList.contains("show") || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      if (["ArrowLeft", "ArrowRight"].includes(event.key)) {
+        event.preventDefault();
+        navigateLightbox(event.key === "ArrowLeft" ? -1 : 1);
+      }
     });
     window.addEventListener("hashchange", syncRoute);
     renderPromptSkillOptions();
@@ -2758,12 +2890,8 @@
       generationBusy = state.running > 0;
       refreshGenerationAvailability();
       generationQueueStatus.classList.toggle("active", Boolean(state.running || state.pending));
-      if (state.running && state.pending) {
-        generationQueueStatus.textContent = `正在生成 1 轮 · 另有 ${state.pending} 轮排队`;
-      } else if (state.running) {
-        generationQueueStatus.textContent = "正在生成 1 轮 · 可以继续提交下一轮";
-      } else if (state.pending) {
-        generationQueueStatus.textContent = `已有 ${state.pending} 轮等待生成`;
+      if (state.running) {
+        generationQueueStatus.textContent = `正在生成 ${state.running} 轮 · 新提交立即开始`;
       } else {
         generationQueueStatus.textContent = "当前没有生成任务";
       }
@@ -2849,53 +2977,97 @@
       } = task;
 
       if (task.retryPanel) {
-        if (modelResultPanels.get(selectedModels[0]) !== task.retryPanel) return;
+        if ((task.batch?.panels || modelResultPanels).get(selectedModels[0]) !== task.retryPanel) return;
         task.retryPanel.retryPending = false;
       } else {
-        createModelComparison(selectedModels);
-        resetModelRequestRecords(selectedModels);
+        task.batch = { id: comparisonId, panels: new Map(), records: new Map(), controllers: new Map(), activeRuns: 0 };
+        createModelComparison(selectedModels, task.batch);
+        resetModelRequestRecords(selectedModels, task.batch);
       }
-
-      const outcomes = await MultiModel.runModelQueue(
-        selectedModels,
-        MODEL_REQUEST_CONCURRENCY,
-        async (model) => {
-          try {
-            const result = await generateForModel(model, {
-              userPrompt,
-              comparisonId,
-              sharedPayload,
-              sourceImages,
-              markupFile,
-              maskFile,
-              savedPromptMetadata
-            });
-            updateModelRequestRecord(model, { status: result.warnings.length ? "部分完成" : "已完成" });
-            return result;
-          } catch (error) {
-            const message = formatModelGenerationError(model, error);
-            setModelResultState(model, "生成失败", message, "error");
-            addModelRetryButton(model, task);
-            updateModelRequestRecord(model, { status: "失败", error: message });
-            throw new Error(message);
-          }
+      const batch = task.batch;
+      if (batch) batch.activeRuns = (batch.activeRuns || 0) + 1;
+      const controllers = new Map(selectedModels.map((model) => [model, new AbortController()]));
+      controllers.forEach((controller, model) => {
+        batch?.controllers.set(model, controller);
+        const parts = (batch?.panels || modelResultPanels).get(model);
+        if (parts?.stopButton) {
+          parts.stopButton.hidden = false;
+          parts.panel.hidden = false;
         }
-      );
+      });
+
+      let outcomes;
+      try {
+        outcomes = await MultiModel.runModelQueue(
+          selectedModels,
+          MODEL_REQUEST_CONCURRENCY,
+          async (model) => {
+            const signal = controllers.get(model).signal;
+            try {
+              signal.throwIfAborted();
+              const result = await generateForModel(model, {
+                userPrompt,
+                comparisonId,
+                sharedPayload,
+                sourceImages,
+                markupFile,
+                maskFile,
+                savedPromptMetadata,
+                batch,
+                signal
+              });
+              updateModelRequestRecord(model, { status: result.warnings.length ? "部分完成" : "已完成" }, batch);
+              return result;
+            } catch (error) {
+              const stopped = signal.aborted || error?.name === "AbortError";
+              const message = stopped ? "已停止该模型请求。服务端可能仍在处理，是否计费以平台为准。" : formatModelGenerationError(model, error, batch);
+              setModelResultState(model, stopped ? "已停止" : "生成失败", message, stopped ? "stopped" : "error", batch);
+              addModelRetryButton(model, task);
+              updateModelRequestRecord(model, { status: stopped ? "已停止" : "失败", error: message }, batch);
+              throw Object.assign(new Error(message), { name: stopped ? "AbortError" : "Error" });
+            } finally {
+              batch?.controllers.delete(model);
+              const parts = (batch?.panels || modelResultPanels).get(model);
+              if (parts?.stopButton) parts.stopButton.hidden = true;
+              archiveCompletedBatches();
+            }
+          }
+        );
+      } finally {
+        if (batch) batch.activeRuns -= 1;
+        archiveCompletedBatches();
+      }
 
       await renderHistory();
       const failures = outcomes
-        .map((outcome, index) => outcome.status === "rejected" ? `${selectedModels[index]}：${outcome.reason.message}` : "")
+        .map((outcome, index) => outcome.status === "rejected" && outcome.reason.name !== "AbortError" ? `${selectedModels[index]}：${outcome.reason.message}` : "")
         .filter(Boolean);
       const warnings = outcomes
         .flatMap((outcome, index) => outcome.status === "fulfilled"
           ? (outcome.value.warnings || []).map((warning) => `${selectedModels[index]}：${warning}`)
           : []);
       const notices = [...failures, ...warnings];
-      if (notices.length) showMessage(notices.join("\n\n"));
+      if (notices.length && !batch?.archived) showMessage(notices.join("\n\n"));
+    }
+
+    function archiveCompletedBatches() {
+      generationBatches.forEach((batch) => {
+        if (batch.id === latestGenerationBatchId) return;
+        if (batch.activeRuns || batch.controllers.size || batch.unsavedModels?.size) {
+          batch.panels.forEach((parts, model) => {
+            parts.panel.hidden = !batch.controllers.has(model) && !batch.unsavedModels?.has(model);
+          });
+          return;
+        }
+        batch.element?.remove();
+        batch.panels.clear();
+        batch.archived = true;
+      });
     }
 
     function addModelRetryButton(model, task) {
-      const parts = modelResultPanels.get(model);
+      const panels = task.batch?.panels || modelResultPanels;
+      const parts = panels.get(model);
       if (!parts) return;
       const originalTask = GenerationQueue.snapshotGenerationTask(task);
       const button = document.createElement("button");
@@ -2905,21 +3077,22 @@
       button.title = "使用本次提示词、参考图和参数重新生成";
       button.setAttribute("aria-label", `重试 ${model}`);
       button.addEventListener("click", () => {
-        if (parts.retryPending || modelResultPanels.get(model) !== parts) return;
+        if (parts.retryPending || panels.get(model) !== parts) return;
         parts.retryPending = true;
         button.disabled = true;
         button.textContent = "等待重试…";
-        updateModelRequestRecord(model, { status: "等待重试", error: "" });
+        updateModelRequestRecord(model, { status: "等待重试", error: "" }, task.batch);
         generationQueue.enqueue({
           ...originalTask,
           selectedModels: [model],
           retryPanel: parts
-        }, { priority: true });
+        });
       });
       parts.actions.appendChild(button);
     }
 
     async function generateForModel(model, context) {
+      context.signal?.throwIfAborted();
       const config = modelConfigs[model];
       if (!config) throw new Error(`模型目录里找不到 ${model}。`);
       const payload = cleanPayload(
@@ -2991,10 +3164,11 @@
         routingAttempts.push({ candidate, error });
         warnings.push(`${credential.label} 额度不足，已尝试下一个 API 来源。`);
         renderCredentialRows();
-        setModelResultState(model, "正在切换 API Key", `${credential.label} 额度不足，尝试下一个来源。`, "warning");
+        setModelResultState(model, "正在切换 API Key", `${credential.label} 额度不足，尝试下一个来源。`, "warning", context.batch);
       };
 
-      setModelResultState(model, "正在选择 API 来源", `已找到 ${candidates.length} 个支持 ${model} 的可用 Key。`, "active");
+      context.signal?.throwIfAborted();
+      setModelResultState(model, "正在选择 API 来源", `已找到 ${candidates.length} 个支持 ${model} 的可用 Key。`, "active", context.batch);
       const usesGeminiBatch = candidates.every((candidate) => candidate.mapping.adapter === "gemini-native");
       let images = [];
       let successfulCandidate;
@@ -3005,7 +3179,8 @@
         let orderedCandidates = [...candidates];
         for (let index = 0; index < geminiCount; index += 1) {
           try {
-            setModelResultState(model, "正在生成图片", `第 ${index + 1} / ${geminiCount} 次请求中。`, "active");
+            context.signal?.throwIfAborted();
+            setModelResultState(model, "正在生成图片", `第 ${index + 1} / ${geminiCount} 次请求中。`, "active", context.batch);
             const outcome = await ProviderRouter.runWithCredentialFallback(
               orderedCandidates,
               (candidate) => executeCandidateRequest(candidate, payload, context, {
@@ -3027,6 +3202,11 @@
               route: createRouteMetadata(successfulCandidate, routingAttempts)
             })));
           } catch (error) {
+            if (context.signal?.aborted || error?.name === "AbortError") {
+              if (!images.length) throw error;
+              warnings.push("已停止后续请求，保留已生成的图片。服务端可能仍在处理最后一条请求。");
+              break;
+            }
             requestErrors.push(`第 ${index + 1} 次：${getErrorText(error)}`);
             const action = MultiModel.getBatchErrorAction(error?.status, images.length, geminiCount);
             if (action === "throw") throw error;
@@ -3084,13 +3264,14 @@
         createdAt: Date.now()
       };
       const generatedImages = prepareGeneratedImages(images, metadata);
-      renderModelImages(model, generatedImages, metadata);
-      setModelResultStatus(model, `${route.providerName} · ${warnings.length ? "部分完成" : "已完成"}`, warnings.length ? "warning" : "success");
-      await saveModelHistory(generatedImages, metadata, warnings, context.sourceImages);
+      renderModelImages(model, generatedImages, metadata, context.batch);
+      setModelResultStatus(model, `${route.providerName} · ${warnings.length ? "部分完成" : "已完成"}`, warnings.length ? "warning" : "success", context.batch);
+      await saveModelHistory(generatedImages, metadata, warnings, context.sourceImages, context.batch);
       return { images: generatedImages, warnings, route };
     }
 
     async function executeCandidateRequest(candidate, payload, context, requestContext) {
+      context.signal?.throwIfAborted();
       const createDescriptor = () => {
         if (candidate.mapping.adapter === "openai-images") {
           return ProviderAdapters.buildOpenAiRequest({
@@ -3127,23 +3308,34 @@
       };
 
       const descriptor = createDescriptor();
-      const transportDescriptor = await createRequestTransport(descriptor);
       recordRoutedRequest(candidate.model.id, candidate, descriptor, payload, context, requestContext);
-      updateModelRequestRecord(candidate.model.id, { transportUrl: transportDescriptor.url });
+      let transportDescriptor;
+      try {
+        transportDescriptor = await createRequestTransport(descriptor, context);
+      } catch (error) {
+        if (error.proxyDiagnostics) updateModelRequestRecord(candidate.model.id, { proxyDiagnostics: error.proxyDiagnostics }, context.batch);
+        throw error;
+      }
+      context.signal?.throwIfAborted();
+      updateModelRequestRecord(candidate.model.id, { transportUrl: transportDescriptor.url }, context.batch);
       setModelResultState(
         candidate.model.id,
         context.sourceImages.length ? "正在编辑图片" : "正在生成图片",
         `${candidate.provider.name} · ${candidate.credential.label}`,
-        "active"
+        "active",
+        context.batch
       );
       const response = await fetchWithRetry(transportDescriptor.url, () => {
         return transportDescriptor.options;
       }, {
         label: `${candidate.provider.name} ${candidate.model.id}`,
-        onRetry: (detail) => setModelResultState(candidate.model.id, "正在重试", detail, "warning")
+        timeoutMs: candidate.mapping.requestTimeoutMs,
+        signal: context.signal,
+        onRetry: (detail) => setModelResultState(candidate.model.id, "正在重试", detail, "warning", context.batch)
       });
       const json = await parseImageResponse(response);
-      setModelResultState(candidate.model.id, "正在读取结果", `${candidate.provider.name} 已响应，正在解析图片。`, "active");
+      context.signal?.throwIfAborted();
+      setModelResultState(candidate.model.id, "正在读取结果", `${candidate.provider.name} 已响应，正在解析图片。`, "active", context.batch);
       const images = candidate.mapping.adapter === "gemini-native"
         ? extractGeminiImages(json)
         : normalizeOpenAiImages(json.data || [], payload.output_format || "png");
@@ -3151,15 +3343,21 @@
       return { images };
     }
 
-    async function createRequestTransport(descriptor) {
+    async function createRequestTransport(descriptor, context = {}) {
       const localPage = window.location.protocol === "file:"
         || ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
       if (!localPage) return descriptor;
       const preferredProxyUrl = `http://127.0.0.1:${LOCAL_IMAGE_PROXY_PORT}/__proxy`;
       if (!ProviderAdapters.buildLocalProxyRequest(descriptor, preferredProxyUrl)) return descriptor;
-      const proxyUrl = await ProviderAdapters.findLocalProxyUrl(fetch.bind(window), LOCAL_IMAGE_PROXY_PORT);
+      const proxyDiagnostics = [];
+      const proxyUrl = await ProviderAdapters.findLocalProxyUrl(fetch.bind(window), LOCAL_IMAGE_PROXY_PORT, {
+        signal: context.signal,
+        onProbe: (detail) => proxyDiagnostics.push(detail)
+      });
       if (!proxyUrl) {
-        throw new Error("本机图片代理没有连接。请在项目目录运行 node local-proxy.js；如果默认端口被占用，可运行 LOCAL_IMAGE_PROXY_PORT=8767 node local-proxy.js。页面会自动检测 8766 和 8767 端口。");
+        const error = new Error("浏览器无法连接本机图片代理（8766、8767）。如已配置登录自动启动，请先刷新页面；浏览器询问本地网络访问权限时请选择允许。也可双击 start-local-proxy.command，或运行 node start-local-proxy.js。若仍失败，请在浏览器设置中允许此页面访问本地网络。各端口的探测结果已记录在请求 JSON 的 proxyDiagnostics 中。");
+        error.proxyDiagnostics = proxyDiagnostics;
+        throw error;
       }
       return ProviderAdapters.buildLocalProxyRequest(descriptor, proxyUrl) || descriptor;
     }
@@ -3191,7 +3389,7 @@
         repeat: requestContext.repeat || 1,
         batch_index: requestContext.batchIndex == null ? null : requestContext.batchIndex + 1,
         image_files: context.sourceImages.map((file) => file.name)
-      });
+      }, context.batch);
     }
 
     function createRouteMetadata(candidate, attempts) {
@@ -3229,17 +3427,53 @@
       return json;
     }
 
-    async function saveModelHistory(images, metadata, warnings, referenceImages) {
+    async function saveModelHistory(images, metadata, warnings, referenceImages, batch) {
       try {
         const referenceSaveError = await saveHistoryRecords(images, metadata, referenceImages);
+        batch?.unsavedModels?.delete(metadata.model);
         if (referenceSaveError) {
           warnings.push(`历史图片已保存，但参考图未能保存：${getErrorText(referenceSaveError)}`);
-          setModelResultStatus(metadata.model, "图片完成，参考图未保存", "warning");
+          setModelResultStatus(metadata.model, "图片完成，参考图未保存", "warning", batch);
         }
+        return true;
       } catch (error) {
+        if (batch) {
+          batch.unsavedModels ||= new Set();
+          batch.unsavedModels.add(metadata.model);
+        }
         warnings.push(`图片已生成，但历史保存失败：${getErrorText(error)}`);
-        setModelResultStatus(metadata.model, "图片完成，历史失败", "warning");
+        setModelResultStatus(metadata.model, "图片完成，历史失败", "warning", batch);
+        addHistorySaveRetryButton(images, metadata, referenceImages, batch);
+        return false;
       }
+    }
+
+    function addHistorySaveRetryButton(images, metadata, referenceImages, batch) {
+      const parts = batch?.panels.get(metadata.model);
+      if (!parts || parts.historyRetryButton) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ghost-button history-save-retry-button";
+      button.textContent = "重试保存历史";
+      button.title = "只重新保存本地历史，不重新生成图片";
+      parts.historyRetryButton = button;
+      parts.actions.appendChild(button);
+      button.addEventListener("click", async () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        const warnings = [];
+        const saved = await saveModelHistory(images, metadata, warnings, referenceImages, batch);
+        if (saved) {
+          button.remove();
+          parts.historyRetryButton = null;
+          if (!warnings.length) setModelResultStatus(metadata.model, "已保存历史", "success", batch);
+          await renderHistory();
+          archiveCompletedBatches();
+        } else {
+          button.disabled = false;
+          showMessage(warnings.join("\n"));
+        }
+      });
     }
 
     function cleanPayload(payload) {
@@ -3591,11 +3825,12 @@
     async function fetchWithRetry(url, createOptions, context = {}) {
       let lastError;
       for (let attempt = 1; attempt <= REQUEST_MAX_ATTEMPTS; attempt += 1) {
+        context.signal?.throwIfAborted();
         try {
           const response = await MultiModel.fetchWithTimeout(
             url,
-            createOptions(),
-            REQUEST_TIMEOUT_MS
+            { ...createOptions(), ...(context.signal ? { signal: context.signal } : {}) },
+            Number.isFinite(context.timeoutMs) && context.timeoutMs > 0 ? context.timeoutMs : REQUEST_TIMEOUT_MS
           );
           if (!RETRYABLE_STATUS_CODES.has(response.status) || attempt === REQUEST_MAX_ATTEMPTS) {
             return response;
@@ -3605,7 +3840,7 @@
           await response.text().catch(() => "");
         } catch (error) {
           lastError = error;
-          if (error?.name === "TimeoutError") throw error;
+          if (context.signal?.aborted || error?.name === "AbortError" || error?.name === "TimeoutError") throw error;
           if (attempt === REQUEST_MAX_ATTEMPTS) {
             throw error;
           }
@@ -3618,13 +3853,21 @@
         } else {
           setPreviewState("正在重试", retryDetail);
         }
-        await wait(delayMs);
+        await wait(delayMs, context.signal);
       }
       throw lastError || new Error("请求失败。");
     }
 
-    function wait(ms) {
-      return new Promise((resolve) => setTimeout(resolve, ms));
+    function wait(ms, signal) {
+      signal?.throwIfAborted();
+      return new Promise((resolve, reject) => {
+        const abort = () => { clearTimeout(timer); reject(signal.reason); };
+        const timer = setTimeout(() => {
+          signal?.removeEventListener("abort", abort);
+          resolve();
+        }, ms);
+        signal?.addEventListener("abort", abort, { once: true });
+      });
     }
 
     function getErrorText(error) {
@@ -3891,17 +4134,40 @@
       return images;
     }
 
-    function createModelComparison(models) {
+    function createModelComparison(models, batch) {
       activeComparisonModels = [...models];
-      modelResultPanels = new Map();
-      canvasWrap.innerHTML = "";
-      canvasWrap.classList.add("comparison-grid");
+      modelResultPanels = batch?.panels || new Map();
+      let container = canvasWrap;
+      if (batch) {
+        if (!generationBatches.size) canvasWrap.innerHTML = "";
+        canvasWrap.classList.remove("comparison-grid");
+        const section = document.createElement("section");
+        const heading = document.createElement("div");
+        const title = document.createElement("h3");
+        container = document.createElement("div");
+        section.className = "generation-batch";
+        section.dataset.batchId = batch.id;
+        heading.className = "generation-batch-head";
+        title.textContent = `第 ${generationBatches.size + 1} 轮 · ${new Date().toLocaleTimeString()}`;
+        latestGenerationBatchId = batch.id;
+        batch.element = section;
+        container.className = "generation-batch-grid";
+        heading.append(title);
+        section.append(heading, container);
+        generationBatches.set(batch.id, batch);
+        canvasWrap.prepend(section);
+        archiveCompletedBatches();
+      } else {
+        canvasWrap.innerHTML = "";
+        canvasWrap.classList.add("comparison-grid");
+      }
 
       models.forEach((model) => {
         const panel = document.createElement("article");
         const header = document.createElement("header");
         const name = document.createElement("h3");
         const badge = document.createElement("span");
+        const stopButton = document.createElement("button");
         const body = document.createElement("div");
         const actions = document.createElement("div");
 
@@ -3915,15 +4181,28 @@
         body.className = "model-result-body";
         actions.className = "model-result-actions";
         header.append(name, badge);
+        if (batch) {
+          stopButton.type = "button";
+          stopButton.className = "ghost-button generation-stop-button";
+          stopButton.textContent = "停止";
+          stopButton.title = `停止 ${model}`;
+          stopButton.setAttribute("aria-label", `停止 ${model}`);
+          stopButton.addEventListener("click", () => {
+            batch.controllers.get(model)?.abort();
+            stopButton.hidden = true;
+            setModelResultState(model, "正在停止", "正在取消该模型的请求。", "stopped", batch);
+          });
+          header.append(stopButton);
+        }
         panel.append(header, body, actions);
-        canvasWrap.appendChild(panel);
-        modelResultPanels.set(model, { panel, badge, body, actions });
-        setModelResultState(model, "等待生成", "任务正在排队。", "queued");
+        container.appendChild(panel);
+        modelResultPanels.set(model, { panel, badge, body, actions, ...(batch ? { stopButton } : {}) });
+        setModelResultState(model, "准备生成", "正在准备本轮请求。", "queued", batch);
       });
     }
 
-    function setModelResultState(model, title, detail, tone = "active") {
-      const parts = modelResultPanels.get(model);
+    function setModelResultState(model, title, detail, tone = "active", batch) {
+      const parts = (batch?.panels || modelResultPanels).get(model);
       if (!parts) return;
       const state = document.createElement("div");
       const strong = document.createElement("strong");
@@ -3935,11 +4214,11 @@
       parts.body.innerHTML = "";
       parts.body.appendChild(state);
       parts.actions.innerHTML = "";
-      setModelResultStatus(model, title, tone);
+      setModelResultStatus(model, title, tone, batch);
     }
 
-    function setModelResultStatus(model, label, tone = "active") {
-      const parts = modelResultPanels.get(model);
+    function setModelResultStatus(model, label, tone = "active", batch) {
+      const parts = (batch?.panels || modelResultPanels).get(model);
       if (!parts) return;
       parts.panel.dataset.tone = tone;
       parts.badge.textContent = label;
@@ -3983,9 +4262,10 @@
       });
     }
 
-    function renderModelImages(model, images, metadata) {
-      const parts = modelResultPanels.get(model);
+    function renderModelImages(model, images, metadata, batch) {
+      const parts = (batch?.panels || modelResultPanels).get(model);
       if (!parts) return;
+      if (parts.stopButton) parts.stopButton.hidden = true;
       const imageGrid = document.createElement("div");
       imageGrid.className = "model-image-grid";
       parts.body.innerHTML = "";
@@ -4013,41 +4293,54 @@
       refreshExportSelectionUi();
     }
 
-    function resetModelRequestRecords(models) {
+    function resetModelRequestRecords(models, batch) {
+      if (!batch && generationBatches.size) return;
       activeComparisonModels = [...models];
-      modelRequestRecords = new Map(models.map((model) => [model, {
+      const records = new Map(models.map((model) => [model, {
         selected_model: model,
         status: "等待请求"
       }]));
+      if (batch) batch.records = records;
+      modelRequestRecords = records;
       renderModelRequestRecords();
     }
 
-    function recordModelRequest(model, record) {
-      modelRequestRecords.set(model, record);
+    function recordModelRequest(model, record, batch) {
+      (batch?.records || modelRequestRecords).set(model, record);
       renderModelRequestRecords();
     }
 
-    function updateModelRequestRecord(model, updates) {
-      modelRequestRecords.set(model, {
+    function updateModelRequestRecord(model, updates, batch) {
+      const records = batch?.records || modelRequestRecords;
+      records.set(model, {
         selected_model: model,
-        ...(modelRequestRecords.get(model) || {}),
+        ...(records.get(model) || {}),
         ...updates
       });
       renderModelRequestRecords();
     }
 
     function renderModelRequestRecords() {
-      requestJsonEl.textContent = JSON.stringify({
+      const data = generationBatches.size ? {
+        batches: [...generationBatches.values()].map((batch) => ({
+          comparisonId: batch.id,
+          requests: [...batch.records.values()]
+        }))
+      } : {
         requests: activeComparisonModels.map((model) => modelRequestRecords.get(model) || {
           selected_model: model,
           status: "等待请求"
         })
-      }, null, 2);
+      };
+      requestJsonEl.textContent = JSON.stringify(data, null, 2);
     }
 
-    function formatModelGenerationError(model, error) {
+    function formatModelGenerationError(model, error, batch) {
+      if (error?.name === "TimeoutError") {
+        return `${getErrorText(error)}\n这是本地等待超时，服务端可能仍在生成；未自动重发。手动重试前请注意可能产生重复计费。`;
+      }
       if (!(error instanceof TypeError)) return getErrorText(error);
-      const requestRecord = modelRequestRecords.get(model) || {};
+      const requestRecord = (batch?.records || modelRequestRecords).get(model) || {};
       if (requestRecord.transportUrl && /^http:\/\/127\.0\.0\.1:(?:8766|8767)\/__proxy$/.test(requestRecord.transportUrl)) {
         return `本机图片代理连接中断。请确认 node local-proxy.js 仍在运行，再重新生成。`;
       }
@@ -4660,7 +4953,7 @@
         meta.className = "history-meta";
         image.src = record.src;
         image.alt = record.prompt || record.model || "历史图片";
-        image.addEventListener("click", () => openLightbox(record.src, image.alt, record));
+        image.addEventListener("click", () => openLightbox(record.src, image.alt, record, records));
         model.textContent = record.model || "image";
         route.textContent = formatHistoryRoute(record);
         time.textContent = new Date(record.createdAt).toLocaleString();
@@ -4851,19 +5144,26 @@
         const blob = new Blob([buffer], {
           type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `模型对比-${new Date().toISOString().replace(/[:.]/g, "-")}.xlsx`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showMessage(`已导出 ${records.length} 张图片的模型对比 Excel。`);
+        publishExcelDownload(blob, records.length);
       } catch (error) {
         showMessage(`Excel 导出失败：${getErrorText(error)}`);
       } finally {
         setExportButtonsBusy(false);
+      }
+    }
+
+    function publishExcelDownload(blob, count) {
+      if (excelDownloadUrl) URL.revokeObjectURL(excelDownloadUrl);
+      excelDownloadUrl = URL.createObjectURL(blob);
+      excelDownloadLink.href = excelDownloadUrl;
+      excelDownloadLink.download = `模型对比-${new Date().toISOString().replace(/[:.]/g, "-")}.xlsx`;
+      excelDownloadSummary.textContent = `Excel 已准备好（${count} 张，${(blob.size / 1024 / 1024).toFixed(1)} MB）。未自动下载时，请点击“下载 Excel”。`;
+      excelDownloadNotice.hidden = false;
+      excelDownloadNotice.scrollIntoView?.({ block: "nearest" });
+      try {
+        excelDownloadLink.click();
+      } catch (_error) {
+        // Keep the real download link available for a fresh user click.
       }
     }
 
@@ -5003,6 +5303,7 @@
     }
 
     function setPreviewState(title, detail) {
+      if (generationBatches.size) return;
       if (!previewState) return;
       previewState.innerHTML = `<div><strong>${escapeHtml(title)}</strong><span>${escapeHtml(detail || "")}</span></div>`;
       if (!canvasWrap.contains(previewState)) {
@@ -5014,7 +5315,7 @@
 
     function updateReadyPreviewState(forceReset = false) {
       forceReset = forceReset === true;
-      if (!catalogReady || generationBusy) return;
+      if (!catalogReady || generationBusy || canvasWrap.querySelector(".generation-batch")) return;
       if (!forceReset && canvasWrap.querySelector(".result-image, .model-result[data-tone='error']")) return;
       const hasKey = Boolean(credentialStore?.list().some((credential) => credential.status === "active"));
       const hasPrompt = Boolean(promptInput.value.trim());
@@ -5084,10 +5385,19 @@
       if (showHistory) renderHistory();
     }
 
-    function openLightbox(src, alt, record = null) {
+    function openLightbox(src, alt, record = null, gallery = [], focusClose = true) {
+      lightboxGallery = { items: [...gallery], index: gallery.indexOf(record) };
+      const navigable = lightboxGallery.index >= 0 && gallery.length > 1;
+      lightboxPrevious.hidden = !navigable;
+      lightboxNext.hidden = !navigable;
+      lightboxCounter.hidden = !navigable;
+      lightboxPrevious.disabled = lightboxGallery.index <= 0;
+      lightboxNext.disabled = lightboxGallery.index >= gallery.length - 1;
+      lightboxCounter.textContent = navigable ? `${lightboxGallery.index + 1} / ${gallery.length}` : "";
       lightboxImage.src = src;
       lightboxImage.alt = alt || "大图预览";
       lightboxParameters.innerHTML = "";
+      lightboxDetails.scrollTop = 0;
       lightboxDetails.hidden = !record;
       lightboxDialog.classList.toggle("has-details", Boolean(record));
       if (record) {
@@ -5102,10 +5412,21 @@
       }
       lightbox.classList.add("show");
       lightbox.setAttribute("aria-hidden", "false");
-      lightboxClose.focus();
+      if (focusClose) lightboxClose.focus();
+    }
+
+    function navigateLightbox(direction) {
+      const nextIndex = lightboxGallery.index + direction;
+      if (lightboxGallery.index < 0 || nextIndex < 0 || nextIndex >= lightboxGallery.items.length) return;
+      const record = lightboxGallery.items[nextIndex];
+      openLightbox(record.src, record.prompt || record.model || "历史图片", record, lightboxGallery.items, false);
     }
 
     function closeLightbox() {
+      lightboxGallery = { items: [], index: -1 };
+      lightboxPrevious.hidden = true;
+      lightboxNext.hidden = true;
+      lightboxCounter.hidden = true;
       lightbox.classList.remove("show");
       lightbox.setAttribute("aria-hidden", "true");
       lightboxImage.removeAttribute("src");

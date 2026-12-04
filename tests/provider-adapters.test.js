@@ -162,7 +162,7 @@ test("discovers a healthy alternate local proxy port", async () => {
   const proxyUrl = await Adapters.findLocalProxyUrl(async (url) => {
     checked.push(url);
     if (url.includes(":8766/")) return { ok: false };
-    return { ok: true, json: async () => ({ ok: true }) };
+    return { ok: true, json: async () => ({ ok: true, service: "local-image-lab-proxy" }) };
   }, 8766);
 
   assert.equal(proxyUrl, "http://127.0.0.1:8767/__proxy");
@@ -177,6 +177,24 @@ test("returns no local proxy URL when no health endpoint answers", async () => {
     throw new TypeError("Failed to fetch");
   });
   assert.equal(proxyUrl, null);
+});
+
+test("proxy discovery times out a stalled port, checks the alternate, and retains diagnostics", async () => {
+  const diagnostics = [];
+  const url = await Adapters.findLocalProxyUrl(async (url, options) => {
+    if (url.includes(":8766/")) return new Promise((_resolve, reject) => options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true }));
+    return { ok: true, status: 200, json: async () => ({ ok: true, service: "local-image-lab-proxy" }) };
+  }, 8766, { timeoutMs: 5, onProbe: detail => diagnostics.push(detail) });
+  assert.equal(url, "http://127.0.0.1:8767/__proxy");
+  assert.equal(diagnostics[0].error, "健康检查超时");
+  assert.equal(diagnostics[1].ok, true);
+});
+
+test("proxy discovery rejects unrelated services and honors stop before making any request", async () => {
+  assert.equal(await Adapters.findLocalProxyUrl(async () => ({ ok: true, json: async () => ({ ok: true }) })), null);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(Adapters.findLocalProxyUrl(() => assert.fail("stopped probe must not fetch"), 8766, { signal: controller.signal }), { name: "AbortError" });
 });
 
 test("builds Gemini requests from the mapped request model", () => {

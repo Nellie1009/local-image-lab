@@ -40,7 +40,7 @@ test("quota fallback does not replace the existing two-model queue", () => {
 });
 
 test("unknown timeouts are not replayed and Gemini images keep their winning route", () => {
-  assert.match(html, /if \(error\?\.name === "TimeoutError"\) throw error/);
+  assert.match(html, /error\?\.name === "TimeoutError"\) throw error/);
   assert.match(html, /route: createRouteMetadata\(successfulCandidate, routingAttempts\)/);
   assert.match(html, /const imageRoute = image\.route \|\| metadata\.route/);
 });

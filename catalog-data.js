@@ -36,27 +36,32 @@
           {
             "modelId": "gpt-image-2.6-flare",
             "requestModel": "gpt-image-2.6-flare",
-            "adapter": "openai-images"
+            "adapter": "openai-images",
+            "requestTimeoutMs": 600000
           },
           {
             "modelId": "gpt-image-2.6-sunburst",
             "requestModel": "gpt-image-2.6-sunburst",
-            "adapter": "openai-images"
+            "adapter": "openai-images",
+            "requestTimeoutMs": 600000
           },
           {
             "modelId": "gpt-image-2.5-flare",
             "requestModel": "gpt-image-2.5-flare",
-            "adapter": "openai-images"
+            "adapter": "openai-images",
+            "requestTimeoutMs": 600000
           },
           {
             "modelId": "gpt-image-2.5-sunburst",
             "requestModel": "gpt-image-2.5-sunburst",
-            "adapter": "openai-images"
+            "adapter": "openai-images",
+            "requestTimeoutMs": 600000
           },
           {
             "modelId": "gpt-image-2",
             "requestModel": "gpt-image-2",
-            "adapter": "openai-images"
+            "adapter": "openai-images",
+            "requestTimeoutMs": 600000
           },
           {
             "modelId": "gemini-nano-banana-2.1",
@@ -86,12 +91,14 @@
           {
             "modelId": "gemini-3.1-flash-image",
             "requestModel": "gemini-3.1-flash-image",
-            "adapter": "gemini-native"
+            "adapter": "gemini-native",
+            "requestTimeoutMs": 600000
           },
           {
             "modelId": "gemini-3.1-flash-image-preview",
             "requestModel": "gemini-3.1-flash-image-preview",
-            "adapter": "gemini-native"
+            "adapter": "gemini-native",
+            "requestTimeoutMs": 600000
           }
         ],
         "quotaErrors": {
@@ -137,7 +144,8 @@
             "modelId": "doubao-seedream-5-0-pro-260628",
             "requestModel": "doubao-seedream-5-0-pro-260628",
             "adapter": "ark-images",
-            "supportsSequentialImageGeneration": false
+            "supportsSequentialImageGeneration": false,
+            "requestTimeoutMs": 600000
           },
           {
             "modelId": "doubao-seedream-5-5-261028",
@@ -145,7 +153,8 @@
             "adapter": "ark-images",
             "supportsSequentialImageGeneration": false,
             "supportsOutputFormat": true,
-            "supportsBackground": true
+            "supportsBackground": true,
+            "requestTimeoutMs": 600000
           }
         ],
         "quotaErrors": {

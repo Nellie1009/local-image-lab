@@ -65,21 +65,36 @@
     };
   }
 
-  async function findLocalProxyUrl(fetchImpl, preferredPort = 8766) {
+  async function findLocalProxyUrl(fetchImpl, preferredPort = 8766, options = {}) {
     const ports = [...new Set([Number(preferredPort), 8766, 8767])]
       .filter((port) => Number.isInteger(port) && [8766, 8767].includes(port));
     for (const port of ports) {
+      options.signal?.throwIfAborted();
       const baseUrl = `http://127.0.0.1:${port}`;
+      const url = `${baseUrl}/__proxy/health`;
+      const controller = new AbortController();
+      const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 2000;
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
       try {
-        const response = await fetchImpl(`${baseUrl}/__proxy/health`, {
+        const response = await fetchImpl(url, {
           method: "GET",
-          cache: "no-store"
+          cache: "no-store",
+          signal
         });
-        if (!response.ok) continue;
+        if (!response.ok) {
+          options.onProbe?.({ url, ok: false, status: response.status, error: `HTTP ${response.status}` });
+          continue;
+        }
         const health = await response.json();
-        if (health?.ok === true) return `${baseUrl}/__proxy`;
-      } catch (_error) {
-        // A missing or occupied non-proxy port should not prevent checking the next one.
+        const ok = health?.ok === true && health.service === "local-image-lab-proxy";
+        options.onProbe?.({ url, ok, status: response.status, ...(ok ? {} : { error: "该端口不是图片代理" }) });
+        if (ok) return `${baseUrl}/__proxy`;
+      } catch (error) {
+        options.signal?.throwIfAborted();
+        options.onProbe?.({ url, ok: false, error: controller.signal.aborted ? "健康检查超时" : String(error.message || error) });
+      } finally {
+        clearTimeout(timer);
       }
     }
     return null;

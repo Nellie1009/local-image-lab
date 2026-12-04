@@ -1,3 +1,5 @@
 #!/bin/sh
 cd "$(dirname "$0")"
-exec node local-proxy.js
+PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH
+exec node start-local-proxy.js

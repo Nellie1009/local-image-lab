@@ -35,14 +35,14 @@ test("retry click freezes the failed task, targets only that model, and ignores 
   button.click();
   assert.equal(enqueued.length, 1);
   assert.equal(button.disabled, true);
-  const [retry, options] = enqueued[0];
+  const [retry] = enqueued[0];
   assert.deepEqual(retry.selectedModels, ["failed"]);
   assert.equal(retry.sharedPayload.prompt, "original");
   assert.equal(retry.sharedPayload.n, 2);
   assert.equal(retry.sourceImages[0], file);
   assert.equal(retry.comparisonId, "batch");
   assert.equal(retry.retryPanel, parts);
-  assert.equal(options.priority, true);
+  assert.equal(enqueued[0].length, 1);
   parts.retryPending = false;
   panels.set("failed", {});
   button.click();
@@ -54,7 +54,7 @@ test("retry worker updates only its existing panel and offers another retry on f
   let attempts = 0;
   const buttons = [];
   const statuses = [];
-  const worker = loadFunction("async function runGenerationBatch(", "function addModelRetryButton(", {
+  const worker = loadFunction("async function runGenerationBatch(", "function archiveCompletedBatches(", {
     modelResultPanels: new Map([["failed", parts]]), MultiModel,
     MODEL_REQUEST_CONCURRENCY: 2,
     createModelComparison() { assert.fail("retry must not replace result panels"); },
@@ -69,7 +69,7 @@ test("retry worker updates only its existing panel and offers another retry on f
     setModelResultState() {},
     updateModelRequestRecord: (_model, update) => statuses.push(update.status),
     addModelRetryButton: (model) => buttons.push(model),
-    renderHistory: async () => {}, showMessage() {}
+    renderHistory: async () => {}, showMessage() {}, archiveCompletedBatches() {}
   });
   const task = { selectedModels: ["failed"], retryPanel: parts, sharedPayload: { prompt: "original" }, sourceImages: [] };
   await worker(task);

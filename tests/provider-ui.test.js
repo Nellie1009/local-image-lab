@@ -103,11 +103,12 @@ test("credential rows display and copy API URLs while unconfigured sources stay 
 
 test("local proxy port can switch to the alternate port when the default is occupied", () => {
   assert.match(html, /new URLSearchParams\(window\.location\.search\)\.get\("localProxyPort"\) === "8767" \? 8767 : 8766/);
-  assert.match(html, /ProviderAdapters\.findLocalProxyUrl\(fetch\.bind\(window\), LOCAL_IMAGE_PROXY_PORT\)/);
+  assert.match(html, /ProviderAdapters\.findLocalProxyUrl\(fetch\.bind\(window\), LOCAL_IMAGE_PROXY_PORT, \{/);
   assert.match(html, /requestRecord\.transportUrl/);
   assert.match(html, /8766\|8767/);
   assert.match(html, /本机图片代理连接中断/);
-  assert.match(html, /页面会自动检测 8766 和 8767 端口/);
+  assert.match(html, /浏览器无法连接本机图片代理（8766、8767）/);
+  assert.match(html, /proxyDiagnostics/);
 });
 
 test("saved credential rows show URL before API Key with matching field styling", () => {
